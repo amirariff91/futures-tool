@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FuturesDesk — Live Futures Dashboard</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0d0f13;
+      --bg2: #13161c;
+      --bg3: #1a1e27;
+      --border: #242836;
+      --text: #e8eaf0;
+      --muted: #6b7280;
+      --green: #22c55e;
+      --red: #ef4444;
+      --blue: #3b82f6;
+      --yellow: #f59e0b;
+      --purple: #a855f7;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'SF Mono', 'Cascadia Code', 'Consolas', monospace;
+      font-size: 13px;
+      min-height: 100vh;
+    }
+
+    /* HEADER */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 24px;
+      background: var(--bg2);
+      border-bottom: 1px solid var(--border);
+    }
+    .logo { font-size: 18px; font-weight: 700; letter-spacing: -0.5px; color: var(--text); }
+    .logo span { color: var(--blue); }
+    .status-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--green); display: inline-block;
+      animation: pulse 2s infinite; margin-right: 6px;
+    }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+    .live-badge { color: var(--muted); font-size: 11px; }
+
+    /* LAYOUT */
+    .container { max-width: 1400px; margin: 0 auto; padding: 20px 24px; }
+    .grid-top { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+    .grid-bottom { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+
+    /* PRICE CARD */
+    .price-card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      cursor: pointer;
+      transition: border-color 0.2s;
+    }
+    .price-card:hover, .price-card.active { border-color: var(--blue); }
+    .price-card .symbol { font-size: 11px; color: var(--muted); margin-bottom: 4px; font-weight: 600; letter-spacing: 1px; }
+    .price-card .price { font-size: 20px; font-weight: 700; margin-bottom: 4px; transition: color 0.3s; }
+    .price-card .change { font-size: 12px; font-weight: 600; }
+    .price-card .funding { font-size: 11px; color: var(--muted); margin-top: 6px; }
+    .up { color: var(--green) !important; }
+    .down { color: var(--red) !important; }
+    .flash-up { animation: flashGreen 0.4s ease; }
+    .flash-down { animation: flashRed 0.4s ease; }
+    @keyframes flashGreen { 0%{background:#22c55e22} 100%{background:transparent} }
+    @keyframes flashRed { 0%{background:#ef444422} 100%{background:transparent} }
+
+    /* PANEL */
+    .panel {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+    }
+    .panel-title {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    /* FORM ELEMENTS */
+    .form-group { margin-bottom: 14px; }
+    .form-group label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 6px; font-weight: 600; letter-spacing: 0.5px; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    input, select {
+      width: 100%;
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    input:focus, select:focus { border-color: var(--blue); }
+    .toggle-row {
+      display: flex; gap: 4px; margin-bottom: 14px;
+    }
+    .toggle-btn {
+      flex: 1; padding: 8px; border: 1px solid var(--border);
+      background: var(--bg3); color: var(--muted);
+      border-radius: 6px; cursor: pointer; font-size: 12px;
+      font-weight: 600; font-family: inherit; transition: all 0.2s;
+    }
+    .toggle-btn.active-long { background: #16a34a22; border-color: var(--green); color: var(--green); }
+    .toggle-btn.active-short { background: #dc262622; border-color: var(--red); color: var(--red); }
+
+    /* RESULTS */
+    .result-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+    .result-item {
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+    }
+    .result-item .r-label { font-size: 10px; color: var(--muted); margin-bottom: 4px; letter-spacing: 0.5px; font-weight: 600; }
+    .result-item .r-value { font-size: 16px; font-weight: 700; }
+    .result-item.highlight { border-color: var(--blue); }
+    .result-item.danger { border-color: var(--red); }
+
+    /* DIVIDER */
+    .divider { border: none; border-top: 1px solid var(--border); margin: 14px 0; }
+
+    /* ORDERBOOK MINI */
+    .ob-row { display: flex; justify-content: space-between; padding: 3px 0; font-size: 12px; }
+    .ob-row .ob-price { font-weight: 600; }
+    .ob-row .ob-qty { color: var(--muted); }
+    .ob-bar-wrap { position: relative; }
+    .ob-bar {
+      position: absolute; right: 0; top: 0; bottom: 0;
+      opacity: 0.12; border-radius: 2px;
+    }
+    .ob-sell .ob-bar { background: var(--red); }
+    .ob-buy .ob-bar { background: var(--green); }
+    .ob-spread { text-align: center; color: var(--yellow); font-size: 11px; padding: 4px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); margin: 4px 0; }
+
+    /* STATS ROW */
+    .stats-row { display: flex; gap: 20px; flex-wrap: wrap; margin-bottom: 20px; }
+    .stat-item { background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px; flex: 1; min-width: 120px; }
+    .stat-item .s-label { font-size: 10px; color: var(--muted); letter-spacing: 0.5px; font-weight: 600; margin-bottom: 4px; }
+    .stat-item .s-value { font-size: 15px; font-weight: 700; }
+
+    /* FOOTER */
+    footer { text-align: center; padding: 20px; color: var(--muted); font-size: 11px; }
+
+    @media (max-width: 900px) {
+      .grid-top { grid-template-columns: 1fr 1fr; }
+      .grid-bottom { grid-template-columns: 1fr; }
+      .stats-row { gap: 10px; }
+    }
+    @media (max-width: 500px) {
+      .grid-top { grid-template-columns: 1fr 1fr; }
+      .form-row { grid-template-columns: 1fr; }
+      .result-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Futures<span>Desk</span></div>
+  <div class="live-badge"><span class="status-dot"></span>LIVE · Binance USDT-M</div>
+</header>
+
+<div class="container">
+
+  <!-- STATS ROW -->
+  <div class="stats-row" id="statsRow">
+    <div class="stat-item"><div class="s-label">SELECTED PAIR</div><div class="s-value" id="statPair">BTCUSDT</div></div>
+    <div class="stat-item"><div class="s-label">MARK PRICE</div><div class="s-value" id="statMark">—</div></div>
+    <div class="stat-item"><div class="s-label">24H HIGH</div><div class="s-value up" id="statHigh">—</div></div>
+    <div class="stat-item"><div class="s-label">24H LOW</div><div class="s-value down" id="statLow">—</div></div>
+    <div class="stat-item"><div class="s-label">24H VOLUME</div><div class="s-value" id="statVol">—</div></div>
+    <div class="stat-item"><div class="s-label">FUNDING RATE</div><div class="s-value" id="statFunding">—</div></div>
+    <div class="stat-item"><div class="s-label">OPEN INTEREST</div><div class="s-value" id="statOI">—</div></div>
+  </div>
+
+  <!-- PRICE CARDS -->
+  <div class="grid-top" id="priceGrid">
+    <!-- filled by JS -->
+  </div>
+
+  <!-- BOTTOM PANELS -->
+  <div class="grid-bottom">
+
+    <!-- LIQUIDATION CALCULATOR -->
+    <div class="panel">
+      <div class="panel-title">⚡ Liquidation Price Calculator</div>
+      <div class="toggle-row">
+        <button class="toggle-btn active-long" id="btnLong" onclick="setDir('long')">▲ LONG</button>
+        <button class="toggle-btn" id="btnShort" onclick="setDir('short')">▼ SHORT</button>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>ENTRY PRICE (USDT)</label>
+          <input type="number" id="liqEntry" placeholder="e.g. 95000" oninput="calcLiq()" />
+        </div>
+        <div class="form-group">
+          <label>LEVERAGE (x)</label>
+          <input type="number" id="liqLev" placeholder="e.g. 10" min="1" max="125" oninput="calcLiq()" />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>POSITION SIZE (USDT)</label>
+          <input type="number" id="liqSize" placeholder="e.g. 1000" oninput="calcLiq()" />
+        </div>
+        <div class="form-group">
+          <label>MAINTENANCE MARGIN %</label>
+          <input type="number" id="liqMM" placeholder="0.5" value="0.5" oninput="calcLiq()" />
+        </div>
+      </div>
+      <hr class="divider" />
+      <div class="result-grid" id="liqResults">
+        <div class="result-item danger">
+          <div class="r-label">LIQUIDATION PRICE</div>
+          <div class="r-value" id="resLiqPrice">—</div>
+        </div>
+        <div class="result-item">
+          <div class="r-label">MARGIN USED</div>
+          <div class="r-value" id="resMargin">—</div>
+        </div>
+        <div class="result-item">
+          <div class="r-label">DISTANCE TO LIQ</div>
+          <div class="r-value" id="resLiqDist">—</div>
+        </div>
+        <div class="result-item">
+          <div class="r-label">MAX LOSS</div>
+          <div class="r-value down" id="resMaxLoss">—</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- P&L CALCULATOR -->
+    <div class="panel">
+      <div class="panel-title">💰 P&L Calculator</div>
+      <div class="toggle-row">
+        <button class="toggle-btn active-long" id="btnPLLong" onclick="setPLDir('long')">▲ LONG</button>
+        <button class="toggle-btn" id="btnPLShort" onclick="setPLDir('short')">▼ SHORT</button>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>ENTRY PRICE (USDT)</label>
+          <input type="number" id="plEntry" placeholder="e.g. 95000" oninput="calcPL()" />
+        </div>
+        <div class="form-group">
+          <label>EXIT PRICE (USDT)</label>
+          <input type="number" id="plExit" placeholder="e.g. 98000" oninput="calcPL()" />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>POSITION SIZE (USDT)</label>
+          <input type="number" id="plSize" placeholder="e.g. 1000" oninput="calcPL()" />
+        </div>
+        <div class="form-group">
+          <label>LEVERAGE (x)</label>
+          <input type="number" id="plLev" placeholder="e.g. 10" oninput="calcPL()" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label>TAKER FEE % (per side)</label>
+        <input type="number" id="plFee" placeholder="0.04" value="0.04" oninput="calcPL()" />
+      </div>
+      <hr class="divider" />
+      <div class="result-grid">
+        <div class="result-item highlight">
+          <div class="r-label">NET P&L</div>
+          <div class="r-value" id="resPL">—</div>
+        </div>
+        <div class="result-item">
+          <div class="r-label">ROE %</div>
+          <div class="r-value" id="resROE">—</div>
+        </div>
+        <div class="result-item">
+          <div class="r-label">GROSS P&L</div>
+          <div class="r-value" id="resGross">—</div>
+        </div>
+        <div class="result-item">
+          <div class="r-label">FEES PAID</div>
+          <div class="r-value down" id="resFees">—</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<footer>FuturesDesk · Data from Binance Futures API · Not financial advice</footer>
+
+<script>
+// =============================================
+// CONFIG
+// =============================================
+const SYMBOLS = ['BTCUSDT','ETHUSDT','SOLUSDT','BNBUSDT','XRPUSDT'];
+const SYMBOL_LABELS = { BTCUSDT:'BTC/USDT', ETHUSDT:'ETH/USDT', SOLUSDT:'SOL/USDT', BNBUSDT:'BNB/USDT', XRPUSDT:'XRP/USDT' };
+const BINANCE_WS = 'wss://fstream.binance.com/stream?streams=';
+const BINANCE_API = 'https://fapi.binance.com/fapi/v1';
+
+let prices = {};
+let selectedSymbol = 'BTCUSDT';
+let tradeDir = 'long';
+let plDir = 'long';
+let ws = null;
+
+// =============================================
+// PRICE CARDS
+// =============================================
+function initCards() {
+  const grid = document.getElementById('priceGrid');
+  grid.innerHTML = SYMBOLS.map(s => `
+    <div class="price-card ${s===selectedSymbol?'active':''}" id="card_${s}" onclick="selectSymbol('${s}')">
+      <div class="symbol">${SYMBOL_LABELS[s]}</div>
+      <div class="price" id="price_${s}">—</div>
+      <div class="change" id="change_${s}">—</div>
+      <div class="funding" id="funding_${s}">Funding: —</div>
+    </div>
+  `).join('');
+}
+
+function selectSymbol(sym) {
+  selectedSymbol = sym;
+  document.querySelectorAll('.price-card').forEach(c => c.classList.remove('active'));
+  document.getElementById('card_'+sym)?.classList.add('active');
+  document.getElementById('statPair').textContent = sym;
+  fetchTicker(sym);
+  fetchFunding(sym);
+  autoFillEntry(sym);
+}
+
+function autoFillEntry(sym) {
+  const p = prices[sym];
+  if (!p) return;
+  document.getElementById('liqEntry').value = p;
+  document.getElementById('plEntry').value = p;
+  calcLiq(); calcPL();
+}
+
+// =============================================
+// WEBSOCKET
+// =============================================
+function connectWS() {
+  const streams = SYMBOLS.map(s => `${s.toLowerCase()}@miniTicker`).join('/');
+  ws = new WebSocket(BINANCE_WS + streams);
+  ws.onmessage = e => {
+    const msg = JSON.parse(e.data);
+    const d = msg.data;
+    if (!d) return;
+    const sym = d.s;
+    const price = parseFloat(d.c);
+    const prev = prices[sym];
+    prices[sym] = price;
+    const change = ((price - parseFloat(d.o)) / parseFloat(d.o) * 100);
+    updateCard(sym, price, change, prev);
+    if (sym === selectedSymbol) {
+      document.getElementById('statMark').textContent = fmtPrice(price);
+      document.getElementById('statHigh').textContent = fmtPrice(parseFloat(d.h));
+      document.getElementById('statLow').textContent = fmtPrice(parseFloat(d.l));
+      document.getElementById('statVol').textContent = fmtVol(parseFloat(d.q));
+    }
+  };
+  ws.onclose = () => { setTimeout(connectWS, 3000); };
+  ws.onerror = () => { ws.close(); };
+}
+
+function updateCard(sym, price, change, prev) {
+  const el = document.getElementById('price_'+sym);
+  const changeEl = document.getElementById('change_'+sym);
+  if (!el) return;
+  el.textContent = fmtPrice(price);
+  el.className = 'price ' + (change >= 0 ? 'up' : 'down');
+  changeEl.textContent = (change >= 0 ? '+' : '') + change.toFixed(2) + '%';
+  changeEl.className = 'change ' + (change >= 0 ? 'up' : 'down');
+  if (prev) {
+    const card = document.getElementById('card_'+sym);
+    card.classList.remove('flash-up','flash-down');
+    void card.offsetWidth;
+    card.classList.add(price >= prev ? 'flash-up' : 'flash-down');
+  }
+}
+
+// =============================================
+// API CALLS
+// =============================================
+async function fetchTicker(sym) {
+  try {
+    const r = await fetch(`${BINANCE_API}/ticker/24hr?symbol=${sym}`);
+    const d = await r.json();
+    document.getElementById('statHigh').textContent = fmtPrice(parseFloat(d.highPrice));
+    document.getElementById('statLow').textContent = fmtPrice(parseFloat(d.lowPrice));
+    document.getElementById('statVol').textContent = fmtVol(parseFloat(d.quoteVolume));
+    const change = parseFloat(d.priceChangePercent);
+    document.getElementById('statMark').textContent = fmtPrice(parseFloat(d.lastPrice));
+  } catch(e) {}
+}
+
+async function fetchFunding(sym) {
+  try {
+    const r = await fetch(`${BINANCE_API}/premiumIndex?symbol=${sym}`);
+    const d = await r.json();
+    const rate = (parseFloat(d.lastFundingRate) * 100).toFixed(4);
+    const rateEl = document.getElementById('statFunding');
+    rateEl.textContent = rate + '%';
+    rateEl.className = 's-value ' + (parseFloat(rate) >= 0 ? 'up' : 'down');
+    const fundCard = document.getElementById('funding_'+sym);
+    if (fundCard) fundCard.textContent = `Funding: ${rate}%`;
+  } catch(e) {}
+}
+
+async function fetchAllFunding() {
+  for (const sym of SYMBOLS) { await fetchFunding(sym); }
+}
+
+async function fetchOpenInterest(sym) {
+  try {
+    const r = await fetch(`${BINANCE_API}/openInterest?symbol=${sym}`);
+    const d = await r.json();
+    document.getElementById('statOI').textContent = fmtVol(parseFloat(d.openInterest));
+  } catch(e) {}
+}
+
+// =============================================
+// CALCULATORS
+// =============================================
+function setDir(d) {
+  tradeDir = d;
+  document.getElementById('btnLong').className = 'toggle-btn ' + (d==='long'?'active-long':'');
+  document.getElementById('btnShort').className = 'toggle-btn ' + (d==='short'?'active-short':'');
+  calcLiq();
+}
+function setPLDir(d) {
+  plDir = d;
+  document.getElementById('btnPLLong').className = 'toggle-btn ' + (d==='long'?'active-long':'');
+  document.getElementById('btnPLShort').className = 'toggle-btn ' + (d==='short'?'active-short':'');
+  calcPL();
+}
+
+function calcLiq() {
+  const entry = parseFloat(document.getElementById('liqEntry').value);
+  const lev = parseFloat(document.getElementById('liqLev').value);
+  const size = parseFloat(document.getElementById('liqSize').value);
+  const mm = parseFloat(document.getElementById('liqMM').value) / 100 || 0.005;
+
+  if (!entry || !lev || !size) {
+    ['resLiqPrice','resMargin','resLiqDist','resMaxLoss'].forEach(id => document.getElementById(id).textContent = '—');
+    return;
+  }
+
+  const margin = size / lev;
+  let liqPrice;
+  if (tradeDir === 'long') {
+    liqPrice = entry * (1 - (1/lev) + mm);
+  } else {
+    liqPrice = entry * (1 + (1/lev) - mm);
+  }
+  const dist = Math.abs(entry - liqPrice);
+  const distPct = (dist / entry * 100).toFixed(2);
+  const maxLoss = margin;
+
+  document.getElementById('resLiqPrice').textContent = fmtPrice(liqPrice);
+  document.getElementById('resMargin').textContent = '$' + margin.toFixed(2);
+  document.getElementById('resLiqDist').textContent = '$' + dist.toFixed(2) + ' (' + distPct + '%)';
+  document.getElementById('resMaxLoss').textContent = '-$' + maxLoss.toFixed(2);
+
+  document.getElementById('resLiqPrice').className = 'r-value ' + (tradeDir==='long'?'down':'up');
+}
+
+function calcPL() {
+  const entry = parseFloat(document.getElementById('plEntry').value);
+  const exit = parseFloat(document.getElementById('plExit').value);
+  const size = parseFloat(document.getElementById('plSize').value);
+  const lev = parseFloat(document.getElementById('plLev').value) || 1;
+  const fee = parseFloat(document.getElementById('plFee').value) / 100 || 0.0004;
+
+  if (!entry || !exit || !size) {
+    ['resPL','resROE','resGross','resFees'].forEach(id => document.getElementById(id).textContent = '—');
+    return;
+  }
+
+  const qty = (size * lev) / entry;
+  const grossPL = plDir === 'long' ? (exit - entry) * qty : (entry - exit) * qty;
+  const feesTotal = (size * lev * fee * 2); // entry + exit
+  const netPL = grossPL - feesTotal;
+  const margin = size / lev;
+  const roe = (netPL / margin) * 100;
+
+  const plEl = document.getElementById('resPL');
+  const roeEl = document.getElementById('resROE');
+  plEl.textContent = (netPL >= 0 ? '+' : '') + '$' + netPL.toFixed(2);
+  plEl.className = 'r-value ' + (netPL >= 0 ? 'up' : 'down');
+  roeEl.textContent = (roe >= 0 ? '+' : '') + roe.toFixed(2) + '%';
+  roeEl.className = 'r-value ' + (roe >= 0 ? 'up' : 'down');
+  document.getElementById('resGross').textContent = (grossPL >= 0 ? '+' : '') + '$' + grossPL.toFixed(2);
+  document.getElementById('resFees').textContent = '-$' + feesTotal.toFixed(2);
+}
+
+// =============================================
+// FORMATTERS
+// =============================================
+function fmtPrice(p) {
+  if (p >= 1000) return '$' + p.toLocaleString('en', {minimumFractionDigits:2,maximumFractionDigits:2});
+  if (p >= 1) return '$' + p.toFixed(4);
+  return '$' + p.toFixed(6);
+}
+function fmtVol(v) {
+  if (v >= 1e9) return '$' + (v/1e9).toFixed(2) + 'B';
+  if (v >= 1e6) return '$' + (v/1e6).toFixed(2) + 'M';
+  if (v >= 1e3) return '$' + (v/1e3).toFixed(2) + 'K';
+  return '$' + v.toFixed(2);
+}
+
+// =============================================
+// INIT
+// =============================================
+initCards();
+connectWS();
+fetchTicker(selectedSymbol);
+fetchAllFunding();
+fetchOpenInterest(selectedSymbol);
+
+setInterval(() => {
+  fetchFunding(selectedSymbol);
+  fetchOpenInterest(selectedSymbol);
+}, 30000);
+</script>
+</body>
+</html>
